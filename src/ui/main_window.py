@@ -265,14 +265,7 @@ class MainWindow(QMainWindow):
         configuration_buttons_layout.addWidget(self.run_button)
         configuration_buttons_layout.addWidget(self.progress_bar)
         configuration_buttons_layout.addWidget(self.status_label)
-        note_label = QLabel(
-            "El enfoque principal es la simulación de eventos discretos. "
-            "La predicción de demanda y la optimización genética son "
-            "módulos complementarios."
-        )
-        note_label.setWordWrap(True)
-        note_label.setAlignment(Qt.AlignCenter)
-        note_label.setMaximumWidth(760)
+
 
         configuration_layout = QVBoxLayout()
         configuration_layout.setContentsMargins(50, 25, 50, 30)
@@ -284,11 +277,6 @@ class MainWindow(QMainWindow):
             Qt.AlignCenter,
         )
         configuration_layout.addLayout(configuration_buttons_layout)
-        configuration_layout.addWidget(
-            note_label,
-            0,
-            Qt.AlignCenter,
-        )
         configuration_layout.addStretch()
         self.config_page = QWidget()
         self.config_page.setLayout(configuration_layout)
