@@ -79,7 +79,10 @@ QTableWidget {
     alternate-background-color: #22303D;
     color: #FFFFFF;
     gridline-color: #3D4A57;
+    border: 1px solid #3D4A57;
     border-radius: 8px;
+    selection-background-color: transparent;
+    selection-color: #FFFFFF;
 }
 
 QHeaderView::section {
@@ -105,5 +108,15 @@ QProgressBar::chunk {
 
 QCheckBox {
     padding: 4px;
+}
+
+QTableWidget::item:selected {
+    background-color: transparent;
+    color: #FFFFFF;
+}
+
+QTableWidget::item:focus {
+    background-color: transparent;
+    color: #FFFFFF;
 }
 """

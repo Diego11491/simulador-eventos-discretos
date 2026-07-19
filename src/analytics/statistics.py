@@ -41,7 +41,7 @@ def recommend_configuration(
     comparison_df: pd.DataFrame,
     genetic_solution: dict | None = None,
 ) -> str:
-    """Genera una recomendación operativa para la exposición."""
+    """Genera una recomendación operativa."""
 
     if comparison_df.empty:
         return "No hay datos suficientes para recomendar una configuración."
@@ -49,27 +49,53 @@ def recommend_configuration(
     wait_col = "avg_wait_minutes_mean"
     util_col = "utilization_pct_mean"
 
-    reasonable = comparison_df[
-        (comparison_df[util_col] >= 60)
-        & (comparison_df[util_col] <= 90)
+    df = comparison_df.copy().sort_values("servers")
+
+    # Buscamos una configuración razonable:
+    # espera baja y utilización operativa aceptable.
+    target_wait = 10.0
+
+    balanced = df[
+        (df[wait_col] <= target_wait)
+        & (df[util_col] >= 40)
+        & (df[util_col] <= 90)
     ]
-
-    if reasonable.empty:
-        best = comparison_df.sort_values(wait_col).iloc[0]
+    
+    if not balanced.empty:
+        best = balanced.iloc[0]
+        
+        recommendation = (
+            f"Se recomienda operar con {int(best['servers'])} recursos disponibles, "
+            f"porque cumple el objetivo de espera y mantiene una utilización operativa razonable. "
+            f"La espera promedio estimada sería {best[wait_col]:.2f} minutos "
+            f"y la utilización operativa sería {best[util_col]:.2f}%."
+        )
     else:
-        best = reasonable.sort_values(wait_col).iloc[0]
+        best = df.sort_values(wait_col).iloc[0]
 
-    recommendation = (
-        f"Por comparación de escenarios, se recomienda usar {int(best['servers'])} servidores. "
-        f"La espera promedio estimada sería {best[wait_col]:.2f} minutos, "
-        f"con una utilización promedio de {best[util_col]:.2f}%."
-    )
+        if best[wait_col] > target_wait or best[util_col] >= 95:
+            recommendation = (
+                f"La mejor alternativa dentro del rango evaluado fue operar con "
+                f"{int(best['servers'])} recursos disponibles; sin embargo, el sistema aún muestra "
+                f"señales de saturación. La espera promedio estimada sería {best[wait_col]:.2f} minutos "
+                f"y la utilización operativa sería {best[util_col]:.2f}%. "
+                f"Se recomienda ampliar el rango de recursos evaluados o revisar el tiempo promedio "
+                f"de atención del proceso."
+            )
+        else:
+            recommendation = (
+                f"Se recomienda operar con {int(best['servers'])} recursos disponibles, "
+                f"porque presenta la menor espera promedio entre las alternativas evaluadas. "
+                f"La espera promedio estimada sería {best[wait_col]:.2f} minutos "
+                f"y la utilización operativa sería {best[util_col]:.2f}%."
+            )
 
     if genetic_solution:
         recommendation += (
-            f" El algoritmo genético encontró como mejor alternativa "
-            f"{int(genetic_solution.get('servers', 0))} servidores, "
-            f"con un costo fitness de {float(genetic_solution.get('fitness_cost', 0)):.2f}."
+            f" Como referencia adicional, el algoritmo genético encontró "
+            f"{int(genetic_solution.get('servers', 0))} recursos como mejor alternativa "
+            f"según su función de costo."
         )
+        
 
     return recommendation

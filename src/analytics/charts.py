@@ -24,16 +24,105 @@ def plot_wait_by_replication(summary_df: pd.DataFrame, output_path: str) -> str:
 
 
 def plot_server_wait_comparison(comparison_df: pd.DataFrame, output_path: str) -> str:
+    """Genera un gráfico oscuro de espera promedio por recursos.
+
+    El objetivo es que el gráfico sea legible dentro de la app y funcione
+    como una vista ejecutiva rápida durante la exposición.
+    """
+
     Path(output_path).parent.mkdir(parents=True, exist_ok=True)
-    fig, ax = plt.subplots(figsize=(10, 5))
-    ax.bar(comparison_df["servers"], comparison_df["avg_wait_minutes_mean"])
-    ax.set_title("Comparación de espera promedio por número de servidores")
-    ax.set_xlabel("Número de servidores")
-    ax.set_ylabel("Espera promedio estimada (minutos)")
-    ax.grid(True, axis="y", alpha=0.3)
+
+    df = comparison_df.copy()
+    df = df.sort_values("servers")
+
+    servers = df["servers"].astype(int).tolist()
+    waits = df["avg_wait_minutes_mean"].astype(float).tolist()
+
+    fig, ax = plt.subplots(figsize=(10.8, 4.8), facecolor="#0B1220")
+    ax.set_facecolor("#0B1220")
+
+    bars = ax.bar(
+        servers,
+        waits,
+        color="#14B8A6",
+        edgecolor="#5EEAD4",
+        linewidth=1.4,
+        width=0.55,
+    )
+
+    ax.set_title(
+        "Espera promedio según recursos disponibles",
+        color="#FFFFFF",
+        fontsize=15,
+        fontweight="bold",
+        pad=16,
+    )
+
+    ax.set_xlabel("Recursos disponibles", color="#CBD5E1", fontsize=12, labelpad=10)
+    ax.set_ylabel("Espera promedio (min)", color="#CBD5E1", fontsize=12, labelpad=10)
+
+    ax.set_xticks(servers)
+
+    if len(servers) == 1:
+        ax.set_xlim(servers[0] - 0.6, servers[0] + 0.6)
+    else:
+        ax.set_xlim(min(servers) - 0.6, max(servers) + 0.6)
+
+    ax.tick_params(axis="x", colors="#CBD5E1", labelsize=11)
+    ax.tick_params(axis="y", colors="#CBD5E1", labelsize=11)
+
+    ax.grid(True, axis="y", alpha=0.22, color="#94A3B8")
+
+    for spine in ax.spines.values():
+        spine.set_color("#334155")
+
+    max_wait = max(waits) if waits else 0
+
+    if max_wait > 0:
+        ax.set_ylim(0, max_wait * 1.22)
+
+    # Etiquetas grandes y con fondo para que no se pierdan.
+    for bar, wait in zip(bars, waits):
+        ax.text(
+            bar.get_x() + bar.get_width() / 2,
+            bar.get_height() + (max_wait * 0.03 if max_wait > 0 else 0.5),
+            f"{wait:.2f} min",
+            ha="center",
+            va="bottom",
+            color="#FFFFFF",
+            fontsize=11,
+            fontweight="bold",
+            bbox={
+                "boxstyle": "round,pad=0.25",
+                "facecolor": "#111C2B",
+                "edgecolor": "#5EEAD4",
+                "alpha": 0.95,
+            },
+        )
+
+    if max_wait > 60:
+        ax.text(
+            0.98,
+            0.92,
+            "Alta espera = posible saturación",
+            transform=ax.transAxes,
+            ha="right",
+            va="center",
+            color="#FBBF24",
+            fontsize=11,
+            fontweight="bold",
+            bbox={
+                "boxstyle": "round,pad=0.35",
+                "facecolor": "#2D1F0E",
+                "edgecolor": "#F59E0B",
+                "alpha": 0.95,
+            },
+        )
+
     fig.tight_layout()
-    fig.savefig(output_path, dpi=140)
+    fig.savefig(output_path, dpi=180, facecolor=fig.get_facecolor())
     plt.close(fig)
+
     return output_path
 
 

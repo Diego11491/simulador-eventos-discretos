@@ -51,6 +51,9 @@ class GenericFlowScenario:
         self.stage_records: list[dict] = []
         self.generated_entities = 0
         self.total_service_time = 0.0
+        self.generated_entities = 0
+        self.total_service_time = 0.0
+        self.controllable_service_time = 0.0
 
     def _resolve_capacity(self, capacity_definition) -> int:
         """Convierte la capacidad configurada en un número entero."""
@@ -69,15 +72,31 @@ class GenericFlowScenario:
         detail_df = pd.DataFrame(self.records)
         queue_df = pd.DataFrame(self.queue_samples)
 
-        total_capacity = sum(
-            resource.capacity * self.config.duration_minutes
-            for resource in self.resources.values()
-        )
+        # solo se consideran las etapas cuya capacidad depende de los
+        # recursos configurados por el usuario.
+        controllable_capacity = 0.0
+
+        for stage in self.stages:
+            stage_name = stage["name"]
+            capacity_definition = stage.get("capacity", "servers")
+
+            if capacity_definition == "servers":
+                resource = self.resources[stage_name]
+                controllable_capacity += resource.capacity * self.config.duration_minutes
+
+        # Si por algún motivo el escenario no tiene etapas controlables,
+        # usamos la capacidad total como respaldo.
+        if controllable_capacity <= 0:
+            controllable_capacity = sum(
+                resource.capacity * self.config.duration_minutes
+                for resource in self.resources.values()
+            )
 
         metadata = {
             "generated_entities": self.generated_entities,
-            "total_service_time": self.total_service_time,
-            "resource_capacity_minutes": total_capacity,
+            "total_service_time": self.controllable_service_time,
+            "total_process_service_time": self.total_service_time,
+            "resource_capacity_minutes": controllable_capacity,
             "stage_records": pd.DataFrame(self.stage_records),
         }
 
@@ -133,6 +152,13 @@ class GenericFlowScenario:
                 service_minutes = self.rng.exponential(service_mean)
                 total_service += service_minutes
                 self.total_service_time += service_minutes
+                
+                # Para la utilización operativa solo contamos las etapas
+                # controladas por el número de recursos configurado.
+                # Ejemplo: operadores, cajeros, médicos o estaciones.
+                # No contamos etapas casi ilimitadas como IVR.
+                if stage.get("capacity", "servers") == "servers":
+                    self.controllable_service_time += service_minutes
 
                 yield self.env.timeout(service_minutes)
 

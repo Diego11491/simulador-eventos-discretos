@@ -213,8 +213,8 @@ class MainWindow(QMainWindow):
         self.comparison_table = QTableWidget()
         self.comparison_table.setColumnCount(4)
         self.comparison_table.setHorizontalHeaderLabels(
-            ["Servidores", "Espera promedio", "Utilización %", "Productividad/h"]
-        )
+           ["Recursos", "Espera promedio", "Utilización", "Productividad por hora"]
+       )
         self.comparison_table.setAlternatingRowColors(True)
         self.comparison_table.verticalHeader().setVisible(False)
         self.comparison_table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
@@ -249,7 +249,7 @@ class MainWindow(QMainWindow):
         form.addRow("Escenario:", self.scenario_combo)
         form.addRow("Clientes/Pedidos por hora:", self.arrivals_input)
         form.addRow("Tiempo promedio:", self.service_input)
-        form.addRow("Número de servidores:", self.servers_input)
+        form.addRow("Recursos máximos a evaluar:", self.servers_input)
         form.addRow("Duración simulación:", self.duration_input)
         form.addRow("Réplicas de simulación:", self.replications_input)
         form.addRow("Semilla aleatoria:", self.seed_input)
@@ -312,7 +312,7 @@ class MainWindow(QMainWindow):
         #segundo cuadrante
 
         chart_box = QGroupBox(
-            "Tiempo de espera según número de servidores"
+            "Tiempo de espera según recursos disponibles"
         )
         chart_layout = QVBoxLayout()
         chart_layout.addWidget(self.chart_label)
@@ -320,7 +320,7 @@ class MainWindow(QMainWindow):
         chart_box.setMinimumWidth(270)
 
         #tercer cuadrante
-        comparison_box = QGroupBox("Comparación de servidores")
+        comparison_box = QGroupBox("Análisis de capacidad por recursos")
         comparison_layout = QVBoxLayout()
         comparison_layout.addWidget(
             self.comparison_table
@@ -499,7 +499,7 @@ class MainWindow(QMainWindow):
             "y los módulos activados."
         )
 
-        max_servers = max(6, config.servers)
+        max_servers = config.servers
 
         self.worker_thread = QThread()
         self.worker = SimulationWorker(
@@ -562,7 +562,7 @@ class MainWindow(QMainWindow):
             self.results_context_label.setText(
                 f"Escenario: {scenario_name}  |  "
                 f"Duración: {duration} minutos  |  "
-                f"Servidores iniciales: {servers}  |  "
+                f"Recursos evaluados: 1 a {servers}  |  "
                 f"Réplicas: {replications}"
             )
 
@@ -596,6 +596,17 @@ class MainWindow(QMainWindow):
             "Error",
             f"Ocurrió un error durante la simulación:\n{error_message}",
         )
+    
+    def _format_number(self, value, decimals: int = 2) -> str:
+        """Formatea números para que se entiendan mejor en pantalla.
+
+        Evita mostrar valores técnicos con demasiados decimales.
+        """
+
+        try:
+            return f"{float(value):.{decimals}f}"
+        except Exception:
+            return str(value)
 
     def _set_running_state(self, is_running: bool) -> None:
         """Activa o desactiva controles mientras corre la simulación."""
@@ -617,7 +628,6 @@ class MainWindow(QMainWindow):
             self.progress_bar.setValue(1)
 
     def _fill_summary_table(self) -> None:
-        """Llena la tabla de resumen ejecutivo."""
 
         if self.last_results is None or self.last_results.executive_summary_df.empty:
             self.summary_table.setRowCount(0)
@@ -626,40 +636,58 @@ class MainWindow(QMainWindow):
         data = self.last_results.executive_summary_df.iloc[0].to_dict()
 
         rows = [
-            ("Entidades atendidas promedio", "served_entities_mean"),
-            ("Espera promedio", "avg_wait_minutes_mean"),
-            ("Espera máxima", "avg_wait_minutes_max"),
-            ("Tiempo total en sistema", "avg_system_minutes_mean"),
-            ("Cola promedio", "avg_queue_length_mean"),
-            ("Cola máxima", "max_queue_length_max"),
-            ("Utilización promedio (%)", "utilization_pct_mean"),
-            ("Productividad por hora", "productivity_per_hour_mean"),
+            (
+                "Entidades atendidas promedio",
+                f"{self._format_number(data.get('served_entities_mean', 0), 0)} entidades",
+            ),
+            (
+                "Espera promedio",
+                f"{self._format_number(data.get('avg_wait_minutes_mean', 0), 2)} min",
+            ),
+            (
+                "Espera máxima",
+                f"{self._format_number(data.get('avg_wait_minutes_max', 0), 2)} min",
+            ),
+            (
+                "Tiempo total en sistema",
+                f"{self._format_number(data.get('avg_system_minutes_mean', 0), 2)} min",
+            ),
+            (
+                "Cola promedio",
+                f"{self._format_number(data.get('avg_queue_length_mean', 0), 2)} entidades",
+            ),
+            (
+                "Cola máxima",
+                f"{self._format_number(data.get('max_queue_length_max', 0), 0)} entidades",
+            ),
+            (
+                "Utilización promedio",
+                f"{self._format_number(data.get('utilization_pct_mean', 0), 2)}%",
+            ),
+            (
+                "Productividad por hora",
+                f"{self._format_number(data.get('productivity_per_hour_mean', 0), 2)} ent/h",
+            ),
         ]
 
         self.summary_table.setRowCount(len(rows))
 
-        for row_index, (label, key) in enumerate(rows):
-            value = data.get(key, "")
-
+        for row_index, (label, value) in enumerate(rows):
             label_item = QTableWidgetItem(label)
-            value_item = QTableWidgetItem(str(value))
+            value_item = QTableWidgetItem(value)
 
             label_item.setToolTip(label)
             value_item.setTextAlignment(Qt.AlignCenter)
 
-            self.summary_table.setItem(
-                row_index,
-                0, 
-                label_item,
-            )
-            self.summary_table.setItem(
-                row_index, 
-                1, 
-                value_item,
-                )
+            self.summary_table.setItem(row_index, 0, label_item)
+            self.summary_table.setItem(row_index, 1, value_item)
+
+        self.summary_table.clearSelection()
+        self.summary_table.resizeRowsToContents()
         self.summary_table.scrollToTop()
+        
     def _fill_comparison_table(self) -> None:
-        """Llena la tabla comparativa de servidores."""
+        """Llena la tabla comparativa de recursos con formato ejecutivo."""
 
         if self.last_results is None or self.last_results.comparison_df.empty:
             self.comparison_table.setRowCount(0)
@@ -670,22 +698,20 @@ class MainWindow(QMainWindow):
 
         for table_row, (_, row) in enumerate(df.iterrows()):
             values = [
-                int(row["servers"]),
-                round(float(row["avg_wait_minutes_mean"]), 4),
-                round(float(row["utilization_pct_mean"]), 2),
-                round(float(row["productivity_per_hour_mean"]), 4),
+                f"{int(row['servers'])}",
+                f"{self._format_number(row['avg_wait_minutes_mean'], 2)} min",
+                f"{self._format_number(row['utilization_pct_mean'], 2)}%",
+                f"{self._format_number(row['productivity_per_hour_mean'], 2)} ent/h",
             ]
 
             for col_index, value in enumerate(values):
-                item = QTableWidgetItem(str(value))
+                item = QTableWidgetItem(value)
                 item.setTextAlignment(Qt.AlignCenter)
-                self.comparison_table.setItem(
-                    table_row, 
-                    col_index, 
-                    item,
-                )
+                self.comparison_table.setItem(table_row, col_index, item)
 
-            self.comparison_table.scrollToTop()
+        self.comparison_table.clearSelection()
+        self.comparison_table.resizeRowsToContents()
+        self.comparison_table.scrollToTop()
 
     def _build_saturation_message(self) -> str:
         """Genera una alerta si la configuración parece saturada.
@@ -713,44 +739,34 @@ class MainWindow(QMainWindow):
         return ""
 
     def _show_log(self) -> None:
-        """Muestra la recomendación y los archivos realmente generados.
+        """Muestra una recomendación ejecutiva y la salida técnica.
 
-        Esta función toma los archivos creados por la simulación y muestra
-        solo los que pertenecen a la ejecución actual. Así evitamos mostrar
-        archivos que no se generaron o que pertenecen a una corrida anterior.
+        La idea es que el profesor vea primero la decisión operativa.
+        La carpeta y los archivos quedan como respaldo técnico.
         """
-
         if self.last_results is None:
             return
 
-        output_path = Path(self.output_dir).resolve()
-
-        ml_text = ""
-        if not self.last_results.demand_prediction_df.empty:
-            predicted_value = self.last_results.demand_prediction_df.tail(1)[
-                "historical_arrivals_per_hour"
-            ].iloc[0]
-
-            ml_text = (
-                f"\nMódulo predictivo: la demanda estimada fue "
-                f"{predicted_value} entidades/hora.\n"
-            )
-
-        saturation_text = self._build_saturation_message()
-
-        # Mostramos solo los archivos generados en esta ejecución.
-        # self.last_results.paths contiene las rutas reales que creó el sistema.
+        output_path = Path(self.output_dir)
+      
         files_text = "\n".join(
             f"- {Path(path).name}"
             for path in self.last_results.paths.values()
         )
 
+        saturation_text = self._build_saturation_message()
+
         self.log_box.setText(
+            "RECOMENDACIÓN OPERATIVA\n"
             f"{self.last_results.recommendation}\n"
-            f"{saturation_text}"
-            f"{ml_text}\n"
-            f"Carpeta de resultados:\n{output_path}\n\n"
-            f"Archivos generados en esta ejecución:\n{files_text}"
+            f"{saturation_text}\n"
+            "LECTURA EJECUTIVA\n"
+            "El análisis compara alternativas de recursos para identificar una configuración "
+            "que reduzca la espera sin sobredimensionar la capacidad del proceso.\n\n"
+            "SALIDA TÉCNICA\n"
+            f"Carpeta de resultados: {output_path}\n\n"
+            "Archivos generados:\n"
+            f"{files_text}"
         )
 
     def _show_wait_comparison_chart(self) -> None:
