@@ -15,8 +15,8 @@ from __future__ import annotations
 from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QThread, QUrl, Signal, Slot, Qt
-from PySide6.QtGui import QDesktopServices
+from PySide6.QtCore import QObject, QThread, QUrl, Signal, Slot, Qt, QTimer
+from PySide6.QtGui import QDesktopServices, QPixmap
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
@@ -34,6 +34,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QProgressBar,
     QSpinBox,
+    QStackedWidget,
     QTableWidget,
     QTableWidgetItem,
     QTextEdit,
@@ -97,7 +98,8 @@ class MainWindow(QMainWindow):
         super().__init__()
 
         self.setWindowTitle("SIMULADOR DE EVENTOS DISCRETOS")
-        self.resize(1280, 820)
+        self.resize(1280, 720)
+        self.setMinimumSize(1000, 650)
         self.setStyleSheet(APP_STYLESHEET)
 
         # Carpeta base donde se guardarán todas las ejecuciones.
@@ -175,6 +177,24 @@ class MainWindow(QMainWindow):
 
         self.output_button = QPushButton("ABRIR CARPETA DE RESULTADOS")
         self.output_button.setEnabled(False)
+        self.output_button.setMinimumHeight(44)
+        #Segunda vista
+        self.results_title_label = QLabel("RESULTADOS DE LA SIMULACIÓN")
+        self.results_title_label.setObjectName("titleLabel")
+        self.results_title_label.setAlignment(Qt.AlignCenter)
+        self.results_context_label = QLabel(
+            "Los resultados de la ultima ejecusión se muestran en esta pantalla.")
+        self.results_context_label.setObjectName("subtitleLabel")
+        self.results_context_label.setAlignment(Qt.AlignCenter)
+        self.results_context_label.setWordWrap(True)
+
+        self.chart_label = QLabel("Gráficos de la simulación")
+        self.chart_label.setAlignment(Qt.AlignCenter)
+        self.chart_label.setWordWrap(True)
+        self.chart_label.setMinimumHeight(220)
+        
+        self.new_simulation_button = QPushButton("NUEVA SIMULACIÓN") #Regreso a la pantallas de parametros
+        self.new_simulation_button.setMinimumHeight(44)
 
         self.progress_bar = QProgressBar()
         self.progress_bar.setVisible(False)
@@ -208,21 +228,23 @@ class MainWindow(QMainWindow):
 
         self.log_box = QTextEdit()
         self.log_box.setReadOnly(True)
-        self.log_box.setMinimumHeight(180)
+        self.log_box.setMinimumHeight(150)
 
     def _build_layout(self) -> None:
-        """Organiza los componentes en la pantalla."""
+        """Organiza las vistas de la pantalla"""
+        #vista 1
 
         header_layout = QVBoxLayout()
         header_layout.addWidget(self.title_label)
         header_layout.addWidget(self.subtitle_label)
 
         parameters_box = QGroupBox("Parámetros de entrada")
+
         form = QFormLayout()
         form.setLabelAlignment(Qt.AlignLeft)
         form.setFormAlignment(Qt.AlignTop)
-        form.setHorizontalSpacing(18)
-        form.setVerticalSpacing(12)
+        form.setHorizontalSpacing(25)
+        form.setVerticalSpacing(14)
 
         form.addRow("Escenario:", self.scenario_combo)
         form.addRow("Clientes/Pedidos por hora:", self.arrivals_input)
@@ -235,68 +257,182 @@ class MainWindow(QMainWindow):
         form.addRow("", self.ga_checkbox)
 
         parameters_box.setLayout(form)
+        parameters_box.setMinimumWidth(620)
+        parameters_box.setMaximumWidth(760)
 
-        buttons_layout = QVBoxLayout()
-        buttons_layout.addWidget(self.run_button)
-        buttons_layout.addWidget(self.output_button)
-        buttons_layout.addWidget(self.progress_bar)
-        buttons_layout.addWidget(self.status_label)
-
+        configuration_buttons_layout = QVBoxLayout()
+        configuration_buttons_layout.setSpacing(10)
+        configuration_buttons_layout.addWidget(self.run_button)
+        configuration_buttons_layout.addWidget(self.progress_bar)
+        configuration_buttons_layout.addWidget(self.status_label)
         note_label = QLabel(
-            "Nota: el enfoque principal es simulación de eventos discretos. "
-            "La predicción de demanda y la optimización genética son módulos complementarios."
+            "El enfoque principal es la simulación de eventos discretos. "
+            "La predicción de demanda y la optimización genética son "
+            "módulos complementarios."
         )
         note_label.setWordWrap(True)
+        note_label.setAlignment(Qt.AlignCenter)
+        note_label.setMaximumWidth(760)
 
-        left_layout = QVBoxLayout()
-        left_layout.addLayout(header_layout)
-        left_layout.addWidget(parameters_box)
-        left_layout.addLayout(buttons_layout)
-        left_layout.addWidget(note_label)
-        left_layout.addStretch()
+        configuration_layout = QVBoxLayout()
+        configuration_layout.setContentsMargins(50, 25, 50, 30)
+        configuration_layout.setSpacing(15)
+        configuration_layout.addLayout(header_layout)
+        configuration_layout.addWidget(
+            parameters_box,
+            0,
+            Qt.AlignCenter,
+        )
+        configuration_layout.addLayout(configuration_buttons_layout)
+        configuration_layout.addWidget(
+            note_label,
+            0,
+            Qt.AlignCenter,
+        )
+        configuration_layout.addStretch()
+        self.config_page = QWidget()
+        self.config_page.setLayout(configuration_layout)
 
+        #vista Resultados Simulacion
+        results_header_layout = QVBoxLayout()
+        results_header_layout.setSpacing(2)
+        results_header_layout.addWidget(
+            self.results_title_label
+        )
+        results_header_layout.addWidget(
+            self.results_context_label
+        )
+        #Primer cuadrante
         summary_box = QGroupBox("Resumen ejecutivo")
         summary_layout = QVBoxLayout()
         summary_layout.addWidget(self.summary_table)
         summary_box.setLayout(summary_layout)
+        summary_box.setMinimumWidth(270)
 
+        #segundo cuadrante
+
+        chart_box = QGroupBox(
+            "Tiempo de espera según número de servidores"
+        )
+        chart_layout = QVBoxLayout()
+        chart_layout.addWidget(self.chart_label)
+        chart_box.setLayout(chart_layout)
+        chart_box.setMinimumWidth(270)
+
+        #tercer cuadrante
         comparison_box = QGroupBox("Comparación de servidores")
         comparison_layout = QVBoxLayout()
-        comparison_layout.addWidget(self.comparison_table)
+        comparison_layout.addWidget(
+            self.comparison_table
+        )
         comparison_box.setLayout(comparison_layout)
+        comparison_box.setMinimumWidth(210)
+        
+        #cuarto cuadrante
+        recommendation_box = QGroupBox("Recomendación y archivos generados")
+        recommendation_layout = QVBoxLayout()
+        recommendation_layout.addWidget(self.log_box)
+        recommendation_box.setLayout(
+            recommendation_layout
+        )
+        recommendation_box.setMinimumWidth(210)
 
-        log_box = QGroupBox("Recomendación y archivos generados")
-        log_layout = QVBoxLayout()
-        log_layout.addWidget(self.log_box)
-        log_box.setLayout(log_layout)
+        #Distribución 2*2
 
-        right_layout = QGridLayout()
-        right_layout.addWidget(summary_box, 0, 0)
-        right_layout.addWidget(comparison_box, 1, 0)
-        right_layout.addWidget(log_box, 2, 0)
-        right_layout.setRowStretch(0, 1)
-        right_layout.setRowStretch(1, 1)
-        right_layout.setRowStretch(2, 1)
+        results_grid_layout = QGridLayout()
+        results_grid_layout.setHorizontalSpacing(12)
+        results_grid_layout.setVerticalSpacing(10)
+        results_grid_layout.addWidget(
+            summary_box, 
+            0,
+            0,
+        )
 
-        divider = QFrame()
-        divider.setFrameShape(QFrame.VLine)
-        divider.setFrameShadow(QFrame.Sunken)
+        results_grid_layout.addWidget(
+            chart_box, 
+            0,
+            1,
+        )
+        results_grid_layout.addWidget(
+            comparison_box, 
+            1,
+            0,
+        )
+        results_grid_layout.addWidget(
+            recommendation_box, 
+            1,
+            1,
+        )
 
-        main_layout = QHBoxLayout()
-        main_layout.addLayout(left_layout, 1)
-        main_layout.addWidget(divider)
-        main_layout.addLayout(right_layout, 2)
+        results_grid_layout.setColumnStretch(0, 1)
+        results_grid_layout.setColumnStretch(1, 1)
 
-        container = QWidget()
-        container.setLayout(main_layout)
-        self.setCentralWidget(container)
+        results_grid_layout.setRowStretch(0, 5)
+        results_grid_layout.setRowStretch(1, 4)
 
+        #Botones
+        results_buttons_layout = QHBoxLayout()
+        results_buttons_layout.setSpacing(12)
+        results_buttons_layout.addWidget(
+            self.new_simulation_button,
+            1,
+        )
+        results_buttons_layout.addWidget(
+            self.output_button,
+            1,
+        )
+
+        ##
+        results_layout = QVBoxLayout()
+        results_layout.setContentsMargins(50, 25, 50, 30)
+        results_layout.setSpacing(8)
+        results_layout.addLayout(
+            results_header_layout
+        )
+        results_layout.addLayout(
+            results_grid_layout,
+            1,
+        )
+        results_layout.addLayout(
+            results_buttons_layout
+        )
+        self.results_page = QWidget()
+        self.results_page.setLayout(results_layout)
+        #contenido de las vistas
+        self.stacked_widget = QStackedWidget()
+        self.stacked_widget.addWidget(self.config_page)
+        self.stacked_widget.addWidget(self.results_page)
+        #parameteros de la ventana
+        self.stacked_widget.setCurrentWidget(self.config_page)
+        self.setCentralWidget(self.stacked_widget)
+        
     def _connect_events(self) -> None:
         """Conecta botones con funciones."""
 
         self.run_button.clicked.connect(self.run_simulation)
         self.output_button.clicked.connect(self.open_output_folder)
+        self.new_simulation_button.clicked.connect(
+            self._go_to_config_page
+            )
         self.ga_checkbox.stateChanged.connect(self._show_ga_warning)
+    
+    def _go_to_config_page(self) -> None:
+        """Regresa a la pantalla de configuración."""
+
+        self.stacked_widget.setCurrentWidget(self.config_page)
+
+        self.status_label.setText(
+            "Puede modificar los parámetros y ejecutar una nueva simulación."
+        )
+
+    def _show_configuration_page(self) -> None:
+        """Regresa a la pantalla de configuración."""
+
+        self.stacked_widget.setCurrentWidget(self.config_page)
+
+        self.status_label.setText(
+            "Puede modificar los parámetros y ejecutar una nueva simulación."
+        )      
 
     def _show_ga_warning(self, _state: int = 0) -> None:
         """Advierte que la optimización genética puede tardar más."""
@@ -400,17 +536,52 @@ class MainWindow(QMainWindow):
 
     @Slot(object)
     def _on_simulation_finished(self, results) -> None:
-        """Actualiza la interfaz cuando la simulación termina."""
+        """Muestra la segunda vista cuando termina la simulación."""
 
         self.last_results = results
 
+        # Actualizamos las tablas y la recomendación.
         self._fill_summary_table()
         self._fill_comparison_table()
         self._show_log()
 
+            # Mostramos un resumen de los parámetros utilizados.
+        if not results.summary_df.empty:
+            first_row = results.summary_df.iloc[0]
+
+            scenario_key = str(first_row["scenario"])
+            scenario_name = SCENARIO_LABELS.get(
+                scenario_key,
+                scenario_key,
+            )
+
+            duration = int(first_row["duration_minutes"])
+            servers = int(first_row["servers"])
+            replications = len(results.summary_df)
+
+            self.results_context_label.setText(
+                f"Escenario: {scenario_name}  |  "
+                f"Duración: {duration} minutos  |  "
+                f"Servidores iniciales: {servers}  |  "
+                f"Réplicas: {replications}"
+            )
+
         self.output_button.setEnabled(True)
-        self.status_label.setText("Simulación finalizada correctamente.")
+
+        self.status_label.setText(
+            "Simulación finalizada correctamente."
+        )
+
         self._set_running_state(False)
+
+        # Cambiamos automáticamente a la segunda vista.
+        self.stacked_widget.setCurrentWidget(
+            self.results_page
+            )
+        QTimer.singleShot(
+            0,
+            self._show_wait_comparison_chart,
+        )
 
     @Slot(str)
     def _on_simulation_failed(self, error_message: str) -> None:
@@ -476,9 +647,17 @@ class MainWindow(QMainWindow):
             label_item.setToolTip(label)
             value_item.setTextAlignment(Qt.AlignCenter)
 
-            self.summary_table.setItem(row_index, 0, label_item)
-            self.summary_table.setItem(row_index, 1, value_item)
-
+            self.summary_table.setItem(
+                row_index,
+                0, 
+                label_item,
+            )
+            self.summary_table.setItem(
+                row_index, 
+                1, 
+                value_item,
+                )
+        self.summary_table.scrollToTop()
     def _fill_comparison_table(self) -> None:
         """Llena la tabla comparativa de servidores."""
 
@@ -500,7 +679,13 @@ class MainWindow(QMainWindow):
             for col_index, value in enumerate(values):
                 item = QTableWidgetItem(str(value))
                 item.setTextAlignment(Qt.AlignCenter)
-                self.comparison_table.setItem(table_row, col_index, item)
+                self.comparison_table.setItem(
+                    table_row, 
+                    col_index, 
+                    item,
+                )
+
+            self.comparison_table.scrollToTop()
 
     def _build_saturation_message(self) -> str:
         """Genera una alerta si la configuración parece saturada.
@@ -567,6 +752,45 @@ class MainWindow(QMainWindow):
             f"Carpeta de resultados:\n{output_path}\n\n"
             f"Archivos generados en esta ejecución:\n{files_text}"
         )
+
+    def _show_wait_comparison_chart(self) -> None:
+        """Muestra el gráfico de espera por servidores."""
+
+        if self.last_results is None:
+            self.chart_label.setText(
+                "No existen resultados para mostrar."
+            )
+            return
+
+        # El gráfico se busca directamente en la carpeta
+        # correspondiente a la ejecución actual.
+        chart_path = (
+            Path(self.output_dir)
+            / "comparacion_espera_servidores.png"
+        )
+
+        if not chart_path.exists():
+            self.chart_label.setText(
+                "No se pudo encontrar el gráfico generado.\n"
+                f"Ruta buscada:\n{chart_path.resolve()}"
+            )
+            return
+
+        pixmap = QPixmap(str(chart_path.resolve()))
+
+        if pixmap.isNull():
+            self.chart_label.setText(
+                "El archivo existe, pero no se pudo cargar."
+            )
+            return
+
+        scaled_pixmap = pixmap.scaled(
+            self.chart_label.size(),
+            Qt.KeepAspectRatio,
+            Qt.SmoothTransformation,
+        )
+
+        self.chart_label.setPixmap(scaled_pixmap)
 
     def open_output_folder(self) -> None:
         """Abre directamente la carpeta de resultados de la última ejecución.
