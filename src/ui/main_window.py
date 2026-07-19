@@ -300,7 +300,7 @@ class MainWindow(QMainWindow):
         #segundo cuadrante
 
         chart_box = QGroupBox(
-            "Tiempo de espera según recursos disponibles"
+            "Impacto de los recursos en la espera"
         )
         chart_layout = QVBoxLayout()
         chart_layout.addWidget(self.chart_label)
