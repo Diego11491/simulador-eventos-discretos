@@ -24,10 +24,9 @@ def plot_wait_by_replication(summary_df: pd.DataFrame, output_path: str) -> str:
 
 
 def plot_server_wait_comparison(comparison_df: pd.DataFrame, output_path: str) -> str:
-    """Genera un gráfico oscuro de espera promedio por recursos.
+    """Genera un gráfico claro de espera promedio por recursos.
 
-    El objetivo es que el gráfico sea legible dentro de la app y funcione
-    como una vista ejecutiva rápida durante la exposición.
+    Esta versión está pensada para exposición en proyector y lectura ejecutiva.
     """
 
     Path(output_path).parent.mkdir(parents=True, exist_ok=True)
@@ -38,28 +37,28 @@ def plot_server_wait_comparison(comparison_df: pd.DataFrame, output_path: str) -
     servers = df["servers"].astype(int).tolist()
     waits = df["avg_wait_minutes_mean"].astype(float).tolist()
 
-    fig, ax = plt.subplots(figsize=(10.8, 4.8), facecolor="#0B1220")
-    ax.set_facecolor("#0B1220")
+    fig, ax = plt.subplots(figsize=(10.8, 4.8), facecolor="#FFFFFF")
+    ax.set_facecolor("#FFFFFF")
 
     bars = ax.bar(
         servers,
         waits,
-        color="#14B8A6",
-        edgecolor="#5EEAD4",
-        linewidth=1.4,
+        color="#0F766E",
+        edgecolor="#0D9488",
+        linewidth=1.3,
         width=0.55,
     )
 
     ax.set_title(
         "Espera promedio según recursos disponibles",
-        color="#FFFFFF",
+        color="#0F172A",
         fontsize=15,
         fontweight="bold",
         pad=16,
     )
 
-    ax.set_xlabel("Recursos disponibles", color="#CBD5E1", fontsize=12, labelpad=10)
-    ax.set_ylabel("Espera promedio (min)", color="#CBD5E1", fontsize=12, labelpad=10)
+    ax.set_xlabel("Recursos disponibles", color="#334155", fontsize=12, labelpad=10)
+    ax.set_ylabel("Espera promedio (min)", color="#334155", fontsize=12, labelpad=10)
 
     ax.set_xticks(servers)
 
@@ -68,20 +67,19 @@ def plot_server_wait_comparison(comparison_df: pd.DataFrame, output_path: str) -
     else:
         ax.set_xlim(min(servers) - 0.6, max(servers) + 0.6)
 
-    ax.tick_params(axis="x", colors="#CBD5E1", labelsize=11)
-    ax.tick_params(axis="y", colors="#CBD5E1", labelsize=11)
+    ax.tick_params(axis="x", colors="#334155", labelsize=11)
+    ax.tick_params(axis="y", colors="#334155", labelsize=11)
 
-    ax.grid(True, axis="y", alpha=0.22, color="#94A3B8")
+    ax.grid(True, axis="y", alpha=0.25, color="#94A3B8")
 
     for spine in ax.spines.values():
-        spine.set_color("#334155")
+        spine.set_color("#CBD5E1")
 
     max_wait = max(waits) if waits else 0
 
     if max_wait > 0:
         ax.set_ylim(0, max_wait * 1.22)
 
-    # Etiquetas grandes y con fondo para que no se pierdan.
     for bar, wait in zip(bars, waits):
         ax.text(
             bar.get_x() + bar.get_width() / 2,
@@ -89,13 +87,13 @@ def plot_server_wait_comparison(comparison_df: pd.DataFrame, output_path: str) -
             f"{wait:.2f} min",
             ha="center",
             va="bottom",
-            color="#FFFFFF",
+            color="#0F172A",
             fontsize=11,
             fontweight="bold",
             bbox={
                 "boxstyle": "round,pad=0.25",
-                "facecolor": "#111C2B",
-                "edgecolor": "#5EEAD4",
+                "facecolor": "#E0F2F1",
+                "edgecolor": "#0F766E",
                 "alpha": 0.95,
             },
         )
@@ -108,14 +106,14 @@ def plot_server_wait_comparison(comparison_df: pd.DataFrame, output_path: str) -
             transform=ax.transAxes,
             ha="right",
             va="center",
-            color="#FBBF24",
+            color="#92400E",
             fontsize=11,
             fontweight="bold",
             bbox={
                 "boxstyle": "round,pad=0.35",
-                "facecolor": "#2D1F0E",
+                "facecolor": "#FEF3C7",
                 "edgecolor": "#F59E0B",
-                "alpha": 0.95,
+                "alpha": 0.98,
             },
         )
 
